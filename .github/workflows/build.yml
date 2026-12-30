@@ -11,11 +11,30 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.0'
-      - run: flutter create . --project-name liow
-      - run: flutter pub add video_player permission_handler
-      - name: Android Izinlerini Ekle
+      - name: Proje dosyalarini yedekle ve iskelet kur
         run: |
-          sed -i '/<manifest/a \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>' android/app/src/main/AndroidManifest.xml
+          mkdir -p /tmp/liow_backup
+          cp -r lib /tmp/liow_backup/lib
+          flutter create --overwrite --project-name liow .
+          rm -rf lib
+          cp -r /tmp/liow_backup/lib lib
+      - run: flutter pub add video_player permission_handler
+      - name: Android izinlerini ekle
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          perms = [
+              '    <uses-permission android:name="android.permission.INTERNET"/>',
+              '    <uses-permission android:name="android.permission.CAMERA"/>',
+              '    <uses-permission android:name="android.permission.RECORD_AUDIO"/>',
+          ]
+          missing = [p for p in perms if p.strip() not in text]
+          if missing and "<application" in text:
+              text = text.replace("<application", "\n".join(missing) + "\n    <application", 1)
+              manifest.write_text(text, encoding="utf-8")
+          EOF
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
